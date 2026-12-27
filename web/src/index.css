@@ -1,3 +1,19 @@
 body { margin: 0; font-family: system-ui, sans-serif; color: #1a1a1a; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-bottom: 1px solid #e5e5e5; }
 main { padding: 24px; }
+
+.orders { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eee; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tr.selected { background: #f3f6ff; }
+aside { border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; }
+aside h2 { margin-top: 0; }
+.badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #eee; }
+.badge.delivered { background: #dff5e3; }
+.badge.refunded { background: #fde2e2; }
+.badge.shipped { background: #e1ecff; }
+.note { background: #fff6dd; padding: 8px; border-radius: 6px; }
+.ok { color: #1a7f37; }
+.muted { color: #666; }
+.error { color: #b00020; }

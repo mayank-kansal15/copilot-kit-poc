@@ -1,4 +1,5 @@
 import { CopilotSidebar } from '@copilotkit/react-core/v2'
+import Orders from './pages/Orders.tsx'
 import { getUser, setUser, USERS } from './lib/user.ts'
 
 export default function App() {
@@ -13,7 +14,9 @@ export default function App() {
           </select>
         </label>
       </header>
-      <main>Orders page goes here (Phase 2).</main>
+      <main>
+        <Orders />
+      </main>
       <CopilotSidebar />
     </>
   )
