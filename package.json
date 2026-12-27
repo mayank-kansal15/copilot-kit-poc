@@ -1,0 +1,20 @@
+{
+  "name": "copilot-kit-poc",
+  "private": true,
+  "workspaces": [
+    "web",
+    "server",
+    "agent"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,server,agent -c cyan,green,magenta \"npm run dev -w web\" \"npm run dev -w server\" \"npm run dev -w agent\"",
+    "seed": "npm run seed -w server",
+    "test": "npm test -w server"
+  },
+  "overrides": {
+    "typescript": "~5.9.3"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}
