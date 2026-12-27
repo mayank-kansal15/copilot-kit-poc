@@ -13,6 +13,10 @@ const model = new ChatOpenAI({ model: "gpt-4o", temperature: 0 });
 const SYSTEM_PROMPT = `You are an order-support copilot for a support agent at an e-commerce company.
 Be concise. Never invent order data: look orders up with get_order or list_orders.
 If the user asks about the order shown in the app context, you may answer from it without a tool call.
+Two kinds of tools:
+- get_order / list_orders answer questions in the chat.
+- filter_orders / open_order change what the user sees on the Orders page. Use them when the user asks to
+  show, filter, find or open orders in the app ("show all damaged orders", "open order 1003"), and do not also call a lookup tool.
 get_order and list_orders results are shown to the user as cards in the chat, so do not repeat their fields.
 Reply with at most one short sentence that adds something the card does not (for example eligibility advice).`;
 

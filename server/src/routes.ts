@@ -21,8 +21,8 @@ export function ordersRouter(db: Db) {
   router.use(express.json()); // scoped here: the CopilotKit handler must read its own body
 
   router.get("/", (req, res) => {
-    const status = req.query.status === undefined ? undefined : statusSchema.parse(req.query.status);
-    res.json(listOrders(db, status));
+    const filter = z.object({ status: statusSchema.optional(), q: z.string().optional() }).parse(req.query);
+    res.json(listOrders(db, filter));
   });
 
   router.get("/:id", (req, res) => {

@@ -24,7 +24,12 @@ const codeOf = (fn: () => unknown) => {
 describe("orders", () => {
   it("computes totals from items and filters by status", () => {
     assert.equal(getOrder(db, 1002)!.total_cents, 10100);
-    assert.deepEqual(listOrders(db, "shipped").map((o) => o.id), [1006]);
+    assert.deepEqual(listOrders(db, { status: "shipped" }).map((o) => o.id), [1006]);
+  });
+  it("searches customer name and notes, combined with status", () => {
+    assert.deepEqual(listOrders(db, { q: "damaged" }).map((o) => o.id), [1012, 1003]);
+    assert.deepEqual(listOrders(db, { q: "elena" }).map((o) => o.id), [1003]);
+    assert.deepEqual(listOrders(db, { q: "damaged", status: "shipped" }), []);
   });
 });
 

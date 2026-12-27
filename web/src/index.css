@@ -21,3 +21,7 @@ aside h2 { margin-top: 0; }
 .order-card { border: 1px solid #e5e5e5; border-radius: 8px; padding: 12px; margin: 8px 0; background: #fff; }
 .order-card-head { display: flex; justify-content: space-between; align-items: center; }
 .order-card ul { padding-left: 18px; margin: 8px 0; }
+
+.filters { display: flex; gap: 8px; margin-bottom: 16px; }
+.filters select, .filters input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
+.filters input { width: 240px; }

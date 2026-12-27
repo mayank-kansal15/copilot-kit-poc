@@ -14,6 +14,14 @@ async function ordersApi(path: string, config: RunnableConfig): Promise<string> 
   return JSON.stringify(await res.json());
 }
 
+// The API calls the text filter `q`.
+function definedOnly({ status, query }: { status?: string; query?: string }) {
+  const params: Record<string, string> = {};
+  if (status) params.status = status;
+  if (query) params.q = query;
+  return params;
+}
+
 const statusSchema = z.enum(["processing", "shipped", "delivered", "refunded"]);
 
 export const getOrder = tool(
@@ -26,11 +34,12 @@ export const getOrder = tool(
 );
 
 export const listOrders = tool(
-  (input, config) => ordersApi(`/orders${input.status ? `?status=${input.status}` : ""}`, config),
+  (input, config) => ordersApi(`/orders?${new URLSearchParams(definedOnly(input))}`, config),
   {
     name: "list_orders",
-    description: "List orders, newest first, optionally filtered by status. Returns summaries without items.",
-    schema: z.object({ status: statusSchema.optional() }),
+    description:
+      "List orders, newest first, to answer questions in chat. Optional filters: status, and query (matches customer name or notes, e.g. 'damaged'). Returns summaries without items.",
+    schema: z.object({ status: statusSchema.optional(), query: z.string().optional() }),
   },
 );
 

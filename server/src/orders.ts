@@ -48,11 +48,24 @@ export class ApiError extends Error {
 const TOTAL = "(SELECT SUM(qty * unit_price_cents) FROM order_items WHERE order_id = o.id)";
 const SUMMARY = `o.id, o.customer_name, o.status, o.notes, o.delivered_at, ${TOTAL} AS total_cents`;
 
-export function listOrders(db: Db, status?: OrderStatus): OrderSummary[] {
-  const where = status ? "WHERE o.status = ?" : "";
-  return db
-    .prepare(`SELECT ${SUMMARY} FROM orders o ${where} ORDER BY o.id DESC`)
-    .all(...(status ? [status] : [])) as OrderSummary[];
+export interface OrderFilter {
+  status?: OrderStatus;
+  q?: string; // matches customer name or notes
+}
+
+export function listOrders(db: Db, { status, q }: OrderFilter = {}): OrderSummary[] {
+  const conditions: string[] = [];
+  const params: string[] = [];
+  if (status) {
+    conditions.push("o.status = ?");
+    params.push(status);
+  }
+  if (q) {
+    conditions.push("(o.customer_name LIKE ? OR o.notes LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  return db.prepare(`SELECT ${SUMMARY} FROM orders o ${where} ORDER BY o.id DESC`).all(...params) as OrderSummary[];
 }
 
 export function refundEligibility(order: OrderSummary, refund: Refund | null, now = new Date()): Eligibility {
