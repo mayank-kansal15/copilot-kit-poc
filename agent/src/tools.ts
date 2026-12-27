@@ -1,0 +1,37 @@
+import type { RunnableConfig } from "@langchain/core/runnables";
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+
+const ORDERS_API = process.env.ORDERS_API_URL ?? "http://localhost:4000/api";
+
+// The runtime forwards the browser's x-* headers; LangGraph exposes them in config.configurable.
+// Calling the Orders API with the same user keeps auth and audit (created_by) per support agent.
+async function ordersApi(path: string, config: RunnableConfig): Promise<string> {
+  const user = config.configurable?.["x-demo-user"];
+  if (!user) return JSON.stringify({ error: "unauthenticated", message: "No x-demo-user on the request." });
+  const res = await fetch(`${ORDERS_API}${path}`, { headers: { "x-demo-user": user } });
+  // Errors (404 etc.) are returned as tool output so the model can explain them instead of crashing the run.
+  return JSON.stringify(await res.json());
+}
+
+const statusSchema = z.enum(["processing", "shipped", "delivered", "refunded"]);
+
+export const getOrder = tool(
+  (input, config) => ordersApi(`/orders/${input.order_id}`, config),
+  {
+    name: "get_order",
+    description: "Look up one order by id: items, total, delivery date, notes, refund status and refund eligibility.",
+    schema: z.object({ order_id: z.number().int().describe("Order id, e.g. 1003") }),
+  },
+);
+
+export const listOrders = tool(
+  (input, config) => ordersApi(`/orders${input.status ? `?status=${input.status}` : ""}`, config),
+  {
+    name: "list_orders",
+    description: "List orders, newest first, optionally filtered by status. Returns summaries without items.",
+    schema: z.object({ status: statusSchema.optional() }),
+  },
+);
+
+export const backendTools = [getOrder, listOrders];

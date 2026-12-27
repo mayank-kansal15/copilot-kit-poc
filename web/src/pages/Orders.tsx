@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAgentContext } from '@copilotkit/react-core/v2'
 import { api } from '../lib/api.ts'
 import { day, money } from '../lib/format.ts'
+import OrderCard from '../components/OrderCard.tsx'
 import type { OrderDetail, OrderSummary } from '../lib/types.ts'
 
 export default function Orders() {
@@ -47,33 +48,8 @@ export default function Orders() {
       </table>
 
       <aside>
-        {order && order.id === selectedId ? <OrderPanel order={order} /> : <p className="muted">Select an order.</p>}
+        {order && order.id === selectedId ? <OrderCard order={order} /> : <p className="muted">Select an order.</p>}
       </aside>
     </div>
-  )
-}
-
-function OrderPanel({ order }: { order: OrderDetail }) {
-  const { refund_eligibility: elig, refund } = order
-  return (
-    <>
-      <h2>Order #{order.id}</h2>
-      <p>{order.customer_name} · {order.customer_email}</p>
-      <ul>
-        {order.items.map((i) => (
-          <li key={i.name}>{i.qty} × {i.name} — {money(i.qty * i.unit_price_cents)}</li>
-        ))}
-      </ul>
-      <p><strong>Total: {money(order.total_cents)}</strong></p>
-      {order.notes && <p className="note">{order.notes}</p>}
-      <p className={elig.eligible ? 'ok' : 'muted'}>
-        {elig.message}{elig.eligible && ` Deadline: ${day(elig.deadline)}.`}
-      </p>
-      {refund && (
-        <p className="muted">
-          Refunded {money(refund.amount_cents)} to {refund.method.replace('_', ' ')} by {refund.created_by} on {day(refund.created_at)}.
-        </p>
-      )}
-    </>
   )
 }
