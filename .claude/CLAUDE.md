@@ -1,0 +1,3 @@
+- When generating any document/md file. Write the file in crisp version not too much text. Crisp doesn't mean leave important information.
+- Always ask question instead of assuming things.
+- When you write code, write minimal code without much unnecessary abstractions. Minimal code doesn't mean a clever code which is not readable. Write production ready, clean readable code.
