@@ -91,34 +91,39 @@ export default function Orders() {
 
   return (
     <>
-      <div className="filters">
-        <select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <input placeholder="Search customer or notes" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="toolbar">
+        <h1>Orders</h1>
+        <div className="filters">
+          <input type="search" placeholder="Search customer or notes" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')}>
+            <option value="">All statuses</option>
+            {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </div>
       </div>
       <div className="orders">
-        <table>
-          <thead>
-            <tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th><th>Delivered</th></tr>
-          </thead>
-          <tbody>
-            {orders.map((o) => (
-              <tr key={o.id} className={o.id === selectedId ? 'selected' : ''} onClick={() => setSelectedId(o.id)}>
-                <td>#{o.id}</td>
-                <td>{o.customer_name}</td>
-                <td><span className={`badge ${o.status}`}>{o.status}</span></td>
-                <td>{money(o.total_cents)}</td>
-                <td>{day(o.delivered_at)}</td>
-              </tr>
-            ))}
-            {orders.length === 0 && <tr><td colSpan={5} className="muted">No matching orders.</td></tr>}
-          </tbody>
-        </table>
+        <div className="panel">
+          <table>
+            <thead>
+              <tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th><th>Delivered</th></tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id} className={o.id === selectedId ? 'selected' : ''} onClick={() => setSelectedId(o.id)}>
+                  <td>#{o.id}</td>
+                  <td>{o.customer_name}</td>
+                  <td><span className={`badge ${o.status}`}>{o.status}</span></td>
+                  <td>{money(o.total_cents)}</td>
+                  <td>{day(o.delivered_at)}</td>
+                </tr>
+              ))}
+              {orders.length === 0 && <tr><td colSpan={5} className="muted">No matching orders.</td></tr>}
+            </tbody>
+          </table>
+        </div>
 
-        <aside>
-          {order && order.id === selectedId ? <OrderCard order={order} /> : <p className="muted">Select an order.</p>}
+        <aside className="detail">
+          {order && order.id === selectedId ? <OrderCard order={order} /> : <p className="empty">Select an order to see its details.</p>}
           <RefundCasePanel />
           <MemoriesPanel />
         </aside>

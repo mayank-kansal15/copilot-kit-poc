@@ -12,7 +12,16 @@ const headless = location.pathname === '/headless'
 
 function SidebarChat() {
   useApprovalInterrupt()
-  return <CopilotSidebar threadId={getThreadId()} />
+  return (
+    <CopilotSidebar
+      threadId={getThreadId()}
+      labels={{
+        modalHeaderTitle: 'Refund Copilot',
+        chatInputPlaceholder: 'Ask about an order…',
+        welcomeMessageText: 'Hi! Ask me to look up an order or draft a refund.',
+      }}
+    />
+  )
 }
 
 export default function App() {

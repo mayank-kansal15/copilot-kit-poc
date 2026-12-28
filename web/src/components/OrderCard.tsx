@@ -25,7 +25,7 @@ function OrderDetails({ order }: { order: OrderDetail }) {
       <div className="muted">{order.customer_email}</div>
       <ul>
         {order.items.map((i) => (
-          <li key={i.name}>{i.qty} × {i.name} — {money(i.qty * i.unit_price_cents)}</li>
+          <li key={i.name}><span>{i.qty} × {i.name}</span><span>{money(i.qty * i.unit_price_cents)}</span></li>
         ))}
       </ul>
       <p className={elig.eligible ? 'ok' : 'muted'}>
