@@ -5,6 +5,7 @@ import { AGENT_ID } from '../lib/agent.ts'
 import { api } from '../lib/api.ts'
 import { day, money } from '../lib/format.ts'
 import OrderCard from '../components/OrderCard.tsx'
+import MemoriesPanel from '../components/MemoriesPanel.tsx'
 import RefundCasePanel from '../components/RefundCasePanel.tsx'
 import type { OrderDetail, OrderStatus, OrderSummary, RefundCase } from '../lib/types.ts'
 
@@ -119,6 +120,7 @@ export default function Orders() {
         <aside>
           {order && order.id === selectedId ? <OrderCard order={order} /> : <p className="muted">Select an order.</p>}
           <RefundCasePanel />
+          <MemoriesPanel />
         </aside>
       </div>
     </>

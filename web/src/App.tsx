@@ -2,13 +2,14 @@ import { CopilotSidebar } from '@copilotkit/react-core/v2'
 import ChatToolRenderers from './components/ChatToolRenderers.tsx'
 import Orders from './pages/Orders.tsx'
 import StateInspector from './components/StateInspector.tsx'
-import { getUser, setUser, USERS } from './lib/user.ts'
+import { getThreadId, getUser, setUser, startNewThread, USERS } from './lib/user.ts'
 
 export default function App() {
   return (
     <>
       <header>
         <strong>Refund Copilot</strong>
+        <button onClick={startNewThread}>New conversation</button>
         <label>
           Support agent:{' '}
           <select value={getUser()} onChange={(e) => setUser(e.target.value)}>
@@ -21,7 +22,7 @@ export default function App() {
         <StateInspector />
       </main>
       <ChatToolRenderers />
-      <CopilotSidebar />
+      <CopilotSidebar threadId={getThreadId()} />
     </>
   )
 }

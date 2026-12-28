@@ -18,6 +18,7 @@ export interface RefundCase {
 export const AgentState = Annotation.Root({
   ...CopilotKitStateAnnotation.spec,
   refundCase: Annotation<RefundCase | null>({ reducer: (_, next) => next, default: () => null }),
+  memories: Annotation<string[]>({ reducer: (_, next) => next, default: () => [] }),
 });
 
 export type AgentStateType = typeof AgentState.State;

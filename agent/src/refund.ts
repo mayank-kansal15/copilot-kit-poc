@@ -80,6 +80,10 @@ const draftSchema = z.object({
   method: z.enum(["original_payment", "store_credit"]),
 });
 
+// Standing preferences the support agent asked us to remember (loaded into state by the recall node).
+const preferences = (state: AgentStateType) =>
+  state.memories.length ? `\nThe support agent's standing preferences (apply them to method and wording): ${state.memories.join("; ")}` : "";
+
 export async function draft(state: AgentStateType, config: RunnableConfig) {
   const call = pendingCall(state, startRefundCase.name);
   const rc = state.refundCase!;
@@ -93,7 +97,7 @@ export async function draft(state: AgentStateType, config: RunnableConfig) {
     [
       ["system", "Draft a refund for a support agent to review. Refund the full total unless the problem affects only some items, " +
         "then refund just those items. Never exceed the order total. Default to original_payment."],
-      ["user", `Customer's reason: ${rc.reason}\nOrder: ${order}`],
+      ["user", `Customer's reason: ${rc.reason}\nOrder: ${order}${preferences(state)}`],
     ],
     quiet,
   );

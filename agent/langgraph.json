@@ -1,5 +1,0 @@
-{
-  "node_version": "22",
-  "graphs": { "refund_agent": "./src/graph.ts:graph" },
-  "env": "../.env"
-}

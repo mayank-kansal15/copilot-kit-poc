@@ -7,6 +7,7 @@ import { convertActionsToDynamicStructuredTools } from "@copilotkit/sdk-js/langg
 import { AgentState, type AgentStateType } from "./state.js";
 import { model } from "./model.js";
 import { approve, draft, issue, lookup, startRefundCase, submitRefundCase } from "./refund.js";
+import { recall, saveMemory } from "./memory.js";
 import { backendTools } from "./tools.js";
 
 const SYSTEM_PROMPT = `You are an order-support copilot for a support agent at an e-commerce company.
@@ -22,6 +23,7 @@ ineligible or failed, just say why.
 Only when the user asks to submit, issue or approve the refund, call submit_refund_case. It asks a human to approve,
 so never say a refund was issued until its result says so; then report the outcome in one short sentence.
 If the user wants a different refund method but does not say which, call choose_refund_method.
+When the user asks you to remember something or states a standing preference, call save_memory.
 get_order and list_orders results are shown to the user as cards in the chat, so do not repeat their fields.
 Reply with at most one short sentence that adds something the card does not (for example eligibility advice).`;
 
@@ -33,6 +35,9 @@ function buildPrompt(state: AgentStateType) {
   if (context.length) {
     prompt += `\n\nWhat the user currently sees in the app:\n${context.map((c) => `- ${c.description}: ${c.value}`).join("\n")}`;
   }
+  if (state.memories.length) {
+    prompt += `\n\nWhat you remember about this user from earlier conversations (apply it):\n${state.memories.map((m) => `- ${m}`).join("\n")}`;
+  }
   if (state.refundCase) {
     prompt += `\n\nCurrent refund case (amounts in cents; the user may have edited it): ${JSON.stringify(state.refundCase)}`;
   }
@@ -41,7 +46,7 @@ function buildPrompt(state: AgentStateType) {
 
 async function chat(state: AgentStateType, config: RunnableConfig) {
   const frontendTools = convertActionsToDynamicStructuredTools(state.copilotkit?.actions ?? []);
-  const llm = model.bindTools([...backendTools, startRefundCase, submitRefundCase, ...frontendTools], { parallel_tool_calls: false });
+  const llm = model.bindTools([...memoryTools, startRefundCase, submitRefundCase, ...frontendTools], { parallel_tool_calls: false });
   const response = await llm.invoke([new SystemMessage(buildPrompt(state)), ...state.messages], config);
   return { messages: [response] };
 }
@@ -49,7 +54,8 @@ async function chat(state: AgentStateType, config: RunnableConfig) {
 // start_refund_case runs lookup -> draft, submit_refund_case runs approve (interrupt) -> issue,
 // other backend tools run in "tools",
 // and frontend tool calls end the run so the browser can execute them.
-const backendToolNames = new Set<string>(backendTools.map((t) => t.name));
+const memoryTools = [...backendTools, saveMemory];
+const backendToolNames = new Set<string>(memoryTools.map((t) => t.name));
 function route(state: AgentStateType) {
   const calls = (state.messages.at(-1) as AIMessage).tool_calls ?? [];
   if (calls.some((c) => c.name === startRefundCase.name)) return "lookup";
@@ -58,16 +64,18 @@ function route(state: AgentStateType) {
 }
 
 export const graph = new StateGraph(AgentState)
+  .addNode("recall", recall)
   .addNode("chat", chat)
-  .addNode("tools", new ToolNode(backendTools))
+  .addNode("tools", new ToolNode(memoryTools))
   .addNode("lookup", lookup)
   .addNode("draft", draft)
   .addNode("approve", approve, { ends: ["issue", "chat"] })
   .addNode("issue", issue)
-  .addEdge(START, "chat")
+  .addEdge(START, "recall")
+  .addEdge("recall", "chat")
   .addConditionalEdges("chat", route, ["lookup", "approve", "tools", END])
   .addConditionalEdges("lookup", (s) => (s.refundCase?.status === "working" ? "draft" : "chat"), ["draft", "chat"])
   .addEdge("draft", "chat")
   .addEdge("issue", "chat")
-  .addEdge("tools", "chat")
+  .addEdge("tools", "recall")
   .compile();
