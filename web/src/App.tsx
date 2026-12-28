@@ -27,8 +27,8 @@ function SidebarChat() {
 export default function App() {
   return (
     <>
-      <header>
-        <strong>Refund Copilot</strong>
+      <header className="app-header">
+        <strong className="brand">Refund Copilot</strong>
         <a href={headless ? '/' : '/headless'}>{headless ? 'Prebuilt chat' : 'Headless chat'}</a>
         <button onClick={startNewThread}>New conversation</button>
         <label>

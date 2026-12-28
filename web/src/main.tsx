@@ -14,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
       agentId={AGENT_ID}
       headers={{ 'x-demo-user': getUser() }}
       useSingleEndpoint={false}
+      enableInspector={false}
     >
       <App />
     </CopilotKitProvider>
