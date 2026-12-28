@@ -2,6 +2,7 @@ import type { AIMessage } from "@langchain/core/messages";
 import { ToolMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import { tool } from "@langchain/core/tools";
+import { Command, interrupt } from "@langchain/langgraph";
 import { copilotkitCustomizeConfig, copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
 import { z } from "zod";
 import { model } from "./model.js";
@@ -21,24 +22,37 @@ export const startRefundCase = tool(async () => "", {
   }),
 });
 
-function pendingCall(state: AgentStateType) {
-  const call = (state.messages.at(-1) as AIMessage).tool_calls?.find((c) => c.name === startRefundCase.name);
-  if (!call?.id) throw new Error("No pending start_refund_case call");
-  return { id: call.id, args: call.args as { order_id: number; reason: string } };
+// Same pattern: the graph routes this call to approve -> issue. The call is only a trigger;
+// amount, method and reason come from the shared refund case (including the user's edits).
+export const submitRefundCase = tool(async () => "", {
+  name: "submit_refund_case",
+  description:
+    "Submit the drafted refund case for human approval and issue it once approved. " +
+    "Use only when the user asks to submit, issue or approve the refund. Takes no arguments.",
+  schema: z.object({}),
+});
+
+function pendingCall(state: AgentStateType, name: string) {
+  const call = (state.messages.at(-1) as AIMessage).tool_calls?.find((c) => c.name === name);
+  if (!call?.id) throw new Error(`No pending ${name} call`);
+  return { id: call.id, name, args: call.args };
 }
 
-const result = (call: { id: string }, content: string) =>
-  new ToolMessage({ tool_call_id: call.id, name: startRefundCase.name, content });
+const result = (call: { id: string; name: string }, content: string) =>
+  new ToolMessage({ tool_call_id: call.id, name: call.name, content });
+
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export async function lookup(state: AgentStateType, config: RunnableConfig) {
-  const call = pendingCall(state);
-  const label = `Looking up order #${call.args.order_id}`;
+  const call = pendingCall(state, startRefundCase.name);
+  const args = call.args as { order_id: number; reason: string };
+  const label = `Looking up order #${args.order_id}`;
   const base: RefundCase = {
-    orderId: call.args.order_id,
+    orderId: args.order_id,
     status: "working",
     totalCents: 0,
     eligibility: null,
-    reason: call.args.reason,
+    reason: args.reason,
     amountCents: 0,
     method: "original_payment",
     steps: [{ label, done: false }],
@@ -46,7 +60,7 @@ export async function lookup(state: AgentStateType, config: RunnableConfig) {
   // Mid-node update: the UI shows the step now, not when the node finishes.
   await copilotkitEmitState(config, { refundCase: base });
 
-  const order = JSON.parse(await ordersApi(`/orders/${call.args.order_id}`, config));
+  const order = JSON.parse(await ordersApi(`/orders/${args.order_id}`, config));
   const steps = [{ label, done: true }];
   if (!order.id) {
     return { refundCase: { ...base, status: "error", steps, eligibility: { eligible: false, message: order.message } }, messages: [result(call, `Cannot start the refund: ${order.message}`)] };
@@ -67,7 +81,7 @@ const draftSchema = z.object({
 });
 
 export async function draft(state: AgentStateType, config: RunnableConfig) {
-  const call = pendingCall(state);
+  const call = pendingCall(state, startRefundCase.name);
   const rc = state.refundCase!;
   const steps = [...rc.steps, { label: "Drafting refund", done: false }];
   await copilotkitEmitState(config, { refundCase: { ...rc, steps } });
@@ -96,5 +110,55 @@ export async function draft(state: AgentStateType, config: RunnableConfig) {
   return {
     refundCase,
     messages: [result(call, `Draft ready for order #${rc.orderId}. The user reviews and edits it in the Refund Case panel.`)],
+  };
+}
+
+export async function approve(state: AgentStateType) {
+  const call = pendingCall(state, submitRefundCase.name);
+  const rc = state.refundCase;
+  if (!rc || rc.status !== "drafted") {
+    return new Command({
+      goto: "chat",
+      update: { messages: [result(call, "There is no drafted refund case to submit. Start one with start_refund_case.")] },
+    });
+  }
+
+  // Human-in-the-loop: the run pauses here until the user answers in the browser.
+  // On resume this node runs again from the top, so nothing above may have side effects.
+  const decision = interrupt({ orderId: rc.orderId, amountCents: rc.amountCents, method: rc.method, reason: rc.reason });
+
+  // Cancelling the card resumes with a marker object, so only an explicit approval counts.
+  if ((decision as { approved?: boolean } | null)?.approved === true) return new Command({ goto: "issue" });
+
+  return new Command({
+    goto: "chat",
+    update: {
+      refundCase: { ...rc, status: "cancelled", steps: [...rc.steps, { label: "Rejected by user", done: true }] },
+      messages: [result(call, "The user rejected the refund. Nothing was issued.")],
+    },
+  });
+}
+
+export async function issue(state: AgentStateType, config: RunnableConfig) {
+  const call = pendingCall(state, submitRefundCase.name);
+  const rc = state.refundCase!;
+  const response = JSON.parse(
+    await ordersApi(`/orders/${rc.orderId}/refund`, config, {
+      amount_cents: rc.amountCents,
+      reason: rc.reason,
+      method: rc.method,
+    }),
+  );
+
+  if (!response.id) {
+    return {
+      refundCase: { ...rc, status: "error" as const, eligibility: { eligible: false, message: response.message } },
+      messages: [result(call, `Refund failed: ${response.message}`)],
+    };
+  }
+  const label = `Refunded ${dollars(rc.amountCents)}`;
+  return {
+    refundCase: { ...rc, status: "refunded" as const, steps: [...rc.steps, { label, done: true }] },
+    messages: [result(call, `Refund issued for order #${rc.orderId}: ${dollars(rc.amountCents)} via ${rc.method.replace("_", " ")}.`)],
   };
 }

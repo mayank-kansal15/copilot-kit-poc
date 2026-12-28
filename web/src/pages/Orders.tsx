@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useAgentContext, useFrontendTool } from '@copilotkit/react-core/v2'
+import { useAgent, useAgentContext, useFrontendTool } from '@copilotkit/react-core/v2'
 import { z } from 'zod'
+import { AGENT_ID } from '../lib/agent.ts'
 import { api } from '../lib/api.ts'
 import { day, money } from '../lib/format.ts'
 import OrderCard from '../components/OrderCard.tsx'
 import RefundCasePanel from '../components/RefundCasePanel.tsx'
-import type { OrderDetail, OrderStatus, OrderSummary } from '../lib/types.ts'
+import type { OrderDetail, OrderStatus, OrderSummary, RefundCase } from '../lib/types.ts'
 
 const STATUSES = ['processing', 'shipped', 'delivered', 'refunded'] as const satisfies readonly OrderStatus[]
 
@@ -16,6 +17,11 @@ export default function Orders() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [order, setOrder] = useState<OrderDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // When the agent finishes a refund (shared state), reload the table and the open order.
+  const { agent } = useAgent({ agentId: AGENT_ID })
+  const refundCase = (agent.state as { refundCase?: RefundCase | null } | undefined)?.refundCase
+  const refundedOrderId = refundCase?.status === 'refunded' ? refundCase.orderId : null
 
   useEffect(() => {
     let stale = false
@@ -29,12 +35,12 @@ export default function Orders() {
     return () => {
       stale = true
     }
-  }, [status, query])
+  }, [status, query, refundedOrderId])
 
   useEffect(() => {
     if (selectedId === null) return
     api<OrderDetail>(`/orders/${selectedId}`).then(setOrder, (e) => setError(e.message))
-  }, [selectedId])
+  }, [selectedId, refundedOrderId])
 
   // One-way app -> agent context: the agent can answer "what order am I looking at?" without a tool call.
   useAgentContext({

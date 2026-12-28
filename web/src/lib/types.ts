@@ -21,7 +21,7 @@ export interface OrderDetail extends OrderSummary {
 // Shared agent state (mirrors agent/src/state.ts). The agent and this UI read and write it.
 export interface RefundCase {
   orderId: number
-  status: 'working' | 'drafted' | 'ineligible' | 'error'
+  status: 'working' | 'drafted' | 'ineligible' | 'error' | 'refunded' | 'cancelled'
   totalCents: number
   eligibility: { eligible: boolean; message: string } | null
   reason: string

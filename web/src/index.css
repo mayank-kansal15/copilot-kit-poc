@@ -36,3 +36,9 @@ aside h2 { margin-top: 0; }
 .case-form input, .case-form select, .case-form textarea { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
 .inspector { margin-top: 24px; font-size: 12px; }
 .inspector pre { background: #f6f6f6; padding: 12px; border-radius: 6px; overflow: auto; }
+
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+.actions button { padding: 6px 14px; border-radius: 6px; border: 1px solid #1a7f37; background: #1a7f37; color: #fff; cursor: pointer; }
+.actions button.secondary { background: #fff; color: #444; border-color: #ccc; }
+.badge.case-refunded { background: #dff5e3; }
+.badge.case-cancelled { background: #eee; }

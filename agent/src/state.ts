@@ -5,7 +5,7 @@ import { CopilotKitStateAnnotation } from "@copilotkit/sdk-js/langgraph";
 // everything in graph state is visible to the browser.
 export interface RefundCase {
   orderId: number;
-  status: "working" | "drafted" | "ineligible" | "error";
+  status: "working" | "drafted" | "ineligible" | "error" | "refunded" | "cancelled";
   totalCents: number;
   eligibility: { eligible: boolean; message: string } | null;
   reason: string;

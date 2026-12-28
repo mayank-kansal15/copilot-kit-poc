@@ -1,5 +1,6 @@
 import { useRenderTool } from '@copilotkit/react-core/v2'
 import { z } from 'zod'
+import { useApprovalInterrupt } from './ApprovalCard.tsx'
 import OrderCard from './OrderCard.tsx'
 import type { OrderDetail, OrderSummary } from '../lib/types.ts'
 
@@ -14,6 +15,8 @@ function parse<T>(result: string | undefined): T | { message: string } {
 
 // Backend tool rendering: the agent's get_order / list_orders calls render as UI in the chat.
 export default function ChatToolRenderers() {
+  useApprovalInterrupt()
+
   useRenderTool(
     {
       name: 'get_order',
