@@ -17,24 +17,30 @@ function toRequest(value: unknown): ApprovalRequest {
 }
 
 // Human-in-the-loop (agent-driven): the graph paused in interrupt(); resolve() resumes it with this payload.
-// The card renders inside the chat. Only an explicit { approved: true } lets the agent issue the refund.
+// Only an explicit { approved: true } lets the agent issue the refund.
+const render = ({ event, resolve }: { event: { value?: unknown }; resolve: (payload?: unknown) => void }) => {
+  const req = toRequest(event.value)
+  return (
+    <div className="order-card approval">
+      <strong>Approve refund?</strong>
+      <p>
+        {money(req.amountCents)} for order #{req.orderId} via {req.method.replace('_', ' ')}.
+      </p>
+      <p className="muted">Reason: {req.reason}</p>
+      <div className="actions">
+        <button onClick={() => resolve({ approved: true })}>Approve</button>
+        <button className="secondary" onClick={() => resolve({ approved: false })}>Reject</button>
+      </div>
+    </div>
+  )
+}
+
+/** Prebuilt chat: CopilotKit renders the card inside the chat itself. */
 export function useApprovalInterrupt() {
-  useInterrupt({
-    render: ({ event, resolve }) => {
-      const req = toRequest(event.value)
-      return (
-        <div className="order-card approval">
-          <strong>Approve refund?</strong>
-          <p>
-            {money(req.amountCents)} for order #{req.orderId} via {req.method.replace('_', ' ')}.
-          </p>
-          <p className="muted">Reason: {req.reason}</p>
-          <div className="actions">
-            <button onClick={() => resolve({ approved: true })}>Approve</button>
-            <button className="secondary" onClick={() => resolve({ approved: false })}>Reject</button>
-          </div>
-        </div>
-      )
-    },
-  })
+  useInterrupt({ render })
+}
+
+/** Headless chat: nothing is rendered for us. The hook returns the card to place wherever we want. */
+export function useApprovalElement() {
+  return useInterrupt({ renderInChat: false, render })
 }
