@@ -23,7 +23,9 @@ export default function HeadlessChat() {
   const toolMessageFor = (id: string) =>
     agent.messages.find((x): x is Extract<Message, { role: 'tool' }> => x.role === 'tool' && x.toolCallId === id)
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [agent.messages, agent.isRunning, approval])
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'end' })
+  }, [agent.messages, agent.isRunning, approval])
 
   const send = (e: FormEvent) => {
     e.preventDefault()
