@@ -1,6 +1,7 @@
 import { CopilotSidebar } from '@copilotkit/react-core/v2'
 import ChatToolRenderers from './components/ChatToolRenderers.tsx'
 import Orders from './pages/Orders.tsx'
+import StateInspector from './components/StateInspector.tsx'
 import { getUser, setUser, USERS } from './lib/user.ts'
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
       </header>
       <main>
         <Orders />
+        <StateInspector />
       </main>
       <ChatToolRenderers />
       <CopilotSidebar />

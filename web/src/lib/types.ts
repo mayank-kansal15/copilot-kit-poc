@@ -17,3 +17,15 @@ export interface OrderDetail extends OrderSummary {
   refund: { amount_cents: number; reason: string; method: string; created_by: string; created_at: string } | null
   refund_eligibility: { eligible: boolean; deadline: string | null; message: string }
 }
+
+// Shared agent state (mirrors agent/src/state.ts). The agent and this UI read and write it.
+export interface RefundCase {
+  orderId: number
+  status: 'working' | 'drafted' | 'ineligible' | 'error'
+  totalCents: number
+  eligibility: { eligible: boolean; message: string } | null
+  reason: string
+  amountCents: number
+  method: 'original_payment' | 'store_credit'
+  steps: { label: string; done: boolean }[]
+}

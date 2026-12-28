@@ -6,7 +6,7 @@ const ORDERS_API = process.env.ORDERS_API_URL ?? "http://localhost:4000/api";
 
 // The runtime forwards the browser's x-* headers; LangGraph exposes them in config.configurable.
 // Calling the Orders API with the same user keeps auth and audit (created_by) per support agent.
-async function ordersApi(path: string, config: RunnableConfig): Promise<string> {
+export async function ordersApi(path: string, config: RunnableConfig): Promise<string> {
   const user = config.configurable?.["x-demo-user"];
   if (!user) return JSON.stringify({ error: "unauthenticated", message: "No x-demo-user on the request." });
   const res = await fetch(`${ORDERS_API}${path}`, { headers: { "x-demo-user": user } });

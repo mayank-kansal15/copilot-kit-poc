@@ -25,3 +25,14 @@ aside h2 { margin-top: 0; }
 .filters { display: flex; gap: 8px; margin-bottom: 16px; }
 .filters select, .filters input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
 .filters input { width: 240px; }
+
+.refund-case { border-top: 1px solid #e5e5e5; margin-top: 16px; padding-top: 12px; }
+.badge.case-working { background: #fff1cc; }
+.badge.case-drafted { background: #dff5e3; }
+.badge.case-ineligible, .badge.case-error { background: #fde2e2; }
+.steps { list-style: none; padding: 0; margin: 8px 0; }
+.case-form { display: grid; gap: 8px; }
+.case-form label { display: grid; gap: 4px; font-size: 13px; color: #444; }
+.case-form input, .case-form select, .case-form textarea { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+.inspector { margin-top: 24px; font-size: 12px; }
+.inspector pre { background: #f6f6f6; padding: 12px; border-radius: 6px; overflow: auto; }

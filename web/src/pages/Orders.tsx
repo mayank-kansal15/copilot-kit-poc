@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { api } from '../lib/api.ts'
 import { day, money } from '../lib/format.ts'
 import OrderCard from '../components/OrderCard.tsx'
+import RefundCasePanel from '../components/RefundCasePanel.tsx'
 import type { OrderDetail, OrderStatus, OrderSummary } from '../lib/types.ts'
 
 const STATUSES = ['processing', 'shipped', 'delivered', 'refunded'] as const satisfies readonly OrderStatus[]
@@ -111,6 +112,7 @@ export default function Orders() {
 
         <aside>
           {order && order.id === selectedId ? <OrderCard order={order} /> : <p className="muted">Select an order.</p>}
+          <RefundCasePanel />
         </aside>
       </div>
     </>
