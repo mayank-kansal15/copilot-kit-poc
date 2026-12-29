@@ -1,4 +1,5 @@
-import { useAgent, useHumanInTheLoop } from '@copilotkit/react-core/v2'
+import { useEffect, useState } from 'react'
+import { useAgent, useCopilotKit, useHumanInTheLoop } from '@copilotkit/react-core/v2'
 import { z } from 'zod'
 import { AGENT_ID } from '../lib/agent.ts'
 import { money } from '../lib/format.ts'
@@ -13,8 +14,20 @@ const METHODS: { value: RefundCase['method']; label: string }[] = [
 // agent.setState (UI -> agent), so the agent sees them on its next run.
 export default function RefundCasePanel() {
   const { agent } = useAgent({ agentId: AGENT_ID })
+  const { copilotkit } = useCopilotKit()
   const state = (agent.state ?? {}) as { refundCase?: RefundCase | null }
   const rc = state.refundCase
+
+  // The run pauses on the approval card while the case is still 'drafted'; lock the panel until the next run starts.
+  const [awaitingApproval, setAwaitingApproval] = useState(false)
+  useEffect(() => {
+    const sub = agent.subscribe({
+      onCustomEvent: ({ event }) => event.name === 'on_interrupt' && setAwaitingApproval(true),
+      onRunFinishedEvent: (p) => p.outcome === 'interrupt' && setAwaitingApproval(true),
+      onRunStartedEvent: () => setAwaitingApproval(false),
+    })
+    return () => sub.unsubscribe()
+  }, [agent])
 
   // Human-in-the-loop (model-driven): the LLM calls this client-side tool when it needs an answer, and the run
   // waits until respond() is called. Compare with the approval card, where the graph itself pauses in interrupt().
@@ -45,7 +58,7 @@ export default function RefundCasePanel() {
 
   if (!rc) return null
 
-  const editable = rc.status === 'drafted' && !agent.isRunning
+  const editable = rc.status === 'drafted' && !agent.isRunning && !awaitingApproval
   const edit = (patch: Partial<RefundCase>) => agent.setState({ ...state, refundCase: { ...rc, ...patch } })
 
   const commitAmount = (input: HTMLInputElement) => {
@@ -55,6 +68,14 @@ export default function RefundCasePanel() {
     input.value = (clamped / 100).toFixed(2)
     if (clamped !== rc.amountCents) edit({ amountCents: clamped })
   }
+
+  // Submit goes through the agent: it calls submit_refund_case, which pauses on the approval card.
+  const submit = () => {
+    agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: 'Submit the refund.' })
+    copilotkit.runAgent({ agent }).catch((e) => console.error('run failed', e))
+  }
+  const discard = () =>
+    edit({ status: 'cancelled', steps: [...rc.steps, { label: 'Discarded by user', done: true }] })
 
   return (
     <section className="refund-case">
@@ -99,6 +120,10 @@ export default function RefundCasePanel() {
               />
             </label>
             <p className="muted">Edits are shared with the agent.</p>
+            <div className="actions">
+              <button disabled={!editable} onClick={submit}>Submit</button>
+              <button className="secondary" disabled={!editable} onClick={discard}>Discard</button>
+            </div>
           </div>
         )
       )}
