@@ -48,7 +48,7 @@ main.with-headless { margin-right: 380px; }
 .app-header button, .actions button.secondary { padding: 7px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
 :is(.app-header, .actions, .headless-input) button { font: inherit; }
 .app-header button { margin-left: auto; }
-.app-header button:hover, .actions button.secondary:hover { background: var(--bg); }
+.app-header button:hover, .actions button.secondary:hover:not(:disabled) { background: var(--bg); }
 .filters { display: flex; gap: 8px; }
 .filters input { flex: 1; max-width: 320px; padding-left: 34px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E") no-repeat 12px center; }
 .filters select { min-width: 150px; }
@@ -97,11 +97,13 @@ tbody tr.selected { background: var(--primary-soft); box-shadow: inset 3px 0 0 v
 .case-form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); }
 .case-form textarea { min-height: 72px; resize: vertical; }
 .case-form p { margin: 0; font-size: 12px; }
-.case-form :disabled { background: var(--bg); cursor: not-allowed; }
+.case-form .actions { margin-top: 0; }
+.case-form :is(input, select, textarea):disabled { background: var(--bg); cursor: not-allowed; }
 
 .actions { display: flex; gap: 8px; margin-top: 12px; }
 .actions button { padding: 7px 16px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; font-weight: 500; }
-.actions button:hover { background: var(--primary-hover); }
+.actions button:hover:not(:disabled) { background: var(--primary-hover); }
+.actions button:disabled { opacity: 0.5; cursor: default; }
 .order-card.approval { border-color: #c7caff; background: var(--primary-soft); }
 
 .inspector { margin-top: 24px; padding: 12px 16px; font-size: 12px; box-shadow: none; }

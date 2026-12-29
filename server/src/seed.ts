@@ -1,4 +1,5 @@
-import { openDb, type Db } from "./db.js";
+import type pg from "pg";
+import { databaseUrl, openDb } from "./db.js";
 
 type Item = [name: string, qty: number, unitPriceCents: number];
 interface SeedOrder {
@@ -28,39 +29,48 @@ const ORDERS: SeedOrder[] = [
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
-export function seed(db: Db) {
-  const insertOrder = db.prepare(
-    "INSERT INTO orders (id, customer_name, customer_email, status, notes, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  );
-  const insertItem = db.prepare("INSERT INTO order_items (order_id, name, qty, unit_price_cents) VALUES (?, ?, ?, ?)");
-  const insertRefund = db.prepare(
-    "INSERT INTO refunds (order_id, amount_cents, reason, method, created_by, created_at) VALUES (?, ?, ?, 'original_payment', 'alice', ?)",
-  );
-
-  db.transaction(() => {
+export async function seed(pool: pg.Pool) {
+  const tx = await pool.connect();
+  try {
+    await tx.query("BEGIN");
     for (const o of ORDERS) {
       const delivered = o.deliveredDaysAgo === undefined ? null : daysAgo(o.deliveredDaysAgo);
       const created = daysAgo((o.deliveredDaysAgo ?? 0) + 4);
       const email = `${o.customer.split(" ")[0].toLowerCase()}@example.com`;
-      insertOrder.run(o.id, o.customer, email, o.status, o.notes ?? null, created, delivered);
-      for (const [name, qty, price] of o.items) insertItem.run(o.id, name, qty, price);
+      await tx.query(
+        "INSERT INTO orders (id, customer_name, customer_email, status, notes, created_at, delivered_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [o.id, o.customer, email, o.status, o.notes ?? null, created, delivered],
+      );
+      for (const [name, qty, price] of o.items) {
+        await tx.query("INSERT INTO order_items (order_id, name, qty, unit_price_cents) VALUES ($1, $2, $3, $4)", [o.id, name, qty, price]);
+      }
       if (o.status === "refunded") {
         const total = o.items.reduce((sum, [, qty, price]) => sum + qty * price, 0);
-        insertRefund.run(o.id, total, "Item not as described", daysAgo(o.deliveredDaysAgo! - 1));
+        await tx.query(
+          "INSERT INTO refunds (order_id, amount_cents, reason, method, created_by, created_at) VALUES ($1, $2, $3, 'original_payment', 'alice', $4)",
+          [o.id, total, "Item not as described", daysAgo(o.deliveredDaysAgo! - 1)],
+        );
       }
     }
-  })();
+    await tx.query("COMMIT");
+  } catch (error) {
+    await tx.query("ROLLBACK");
+    throw error;
+  } finally {
+    tx.release();
+  }
 }
 
-export function seedIfEmpty(db: Db) {
-  const { n } = db.prepare("SELECT COUNT(*) AS n FROM orders").get() as { n: number };
-  if (n === 0) seed(db);
+export async function seedIfEmpty(pool: pg.Pool) {
+  const { rows } = await pool.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM orders");
+  if (rows[0].n === 0) await seed(pool);
 }
 
 // `npm run seed` wipes and reseeds the dev database.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const db = openDb(process.env.DB_FILE ?? "orders.db");
-  db.exec("DELETE FROM refunds; DELETE FROM order_items; DELETE FROM orders;");
-  seed(db);
+  const pool = await openDb(databaseUrl());
+  await pool.query("DELETE FROM refunds; DELETE FROM order_items; DELETE FROM orders;");
+  await seed(pool);
+  await pool.end();
   console.log(`Seeded ${ORDERS.length} orders`);
 }

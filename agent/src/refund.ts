@@ -32,6 +32,13 @@ export const submitRefundCase = tool(async () => "", {
   schema: z.object({}),
 });
 
+// Same pattern: the graph routes this call to the discard node.
+export const discardRefundCase = tool(async () => "", {
+  name: "discard_refund_case",
+  description: "Discard the drafted refund case. Use when the user wants to cancel, drop or discard the draft. Takes no arguments.",
+  schema: z.object({}),
+});
+
 function pendingCall(state: AgentStateType, name: string) {
   const call = (state.messages.at(-1) as AIMessage).tool_calls?.find((c) => c.name === name);
   if (!call?.id) throw new Error(`No pending ${name} call`);
@@ -141,6 +148,18 @@ export async function approve(state: AgentStateType) {
       messages: [result(call, "The user rejected the refund. Nothing was issued.")],
     },
   });
+}
+
+export function discard(state: AgentStateType) {
+  const call = pendingCall(state, discardRefundCase.name);
+  const rc = state.refundCase;
+  if (!rc || rc.status !== "drafted") {
+    return { messages: [result(call, "There is no drafted refund case to discard.")] };
+  }
+  return {
+    refundCase: { ...rc, status: "cancelled" as const, steps: [...rc.steps, { label: "Discarded by user", done: true }] },
+    messages: [result(call, `The draft refund for order #${rc.orderId} was discarded. Nothing was issued.`)],
+  };
 }
 
 export async function issue(state: AgentStateType, config: RunnableConfig) {

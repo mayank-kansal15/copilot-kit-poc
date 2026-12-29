@@ -5,7 +5,8 @@ Maps each feature in [CopilotKit-Tutorial.md](CopilotKit-Tutorial.md) to where i
 ## 1. Run it
 
 ```bash
-cp .env.example .env        # put OPENAI_API_KEY in .env (already present locally)
+cp .env.example .env        # put OPENAI_API_KEY in .env, and check DATABASE_URL
+createdb copilotkit_poc     # once, on your local Postgres (the schemas and tables are created on startup)
 npm install
 npm run dev                 # web :5173, server :4000, agent :8123
 ```
@@ -15,27 +16,27 @@ Open http://localhost:5173. Chat is the sidebar on the right. LLM replies vary a
 | Process | Port | What it is |
 |---|---|---|
 | `web/` | 5173 | Vite React app: Orders page, CopilotKit hooks and components |
-| `server/` | 4000 | Express: CopilotKit **Runtime** (`/api/copilotkit`), demo auth, Orders API, `orders.db` |
-| `agent/` | 8123 | LangGraph TS graph, served over the LangGraph API (AG-UI), `agent.db` |
+| `server/` | 4000 | Express: CopilotKit **Runtime** (`/api/copilotkit`), demo auth, Orders API, Postgres schemas `orders` and `chat` |
+| `agent/` | 8123 | LangGraph TS graph, served over the LangGraph API (AG-UI), Postgres schema `agent` |
 
-Flow: `Browser ⇄ server /api/copilotkit (Runtime + auth) ⇄ agent :8123 ⇄ OpenAI`, and `agent tools → server /api/orders/* → SQLite`.
+Flow: `Browser ⇄ server /api/copilotkit (Runtime + auth) ⇄ agent :8123 ⇄ OpenAI`, and `agent tools → server /api/orders/* → Postgres`.
 
 ### Where data is stored
 
-All files are SQLite, created in the folder of the process that owns them (so relative to `server/` or `agent/`, not the repo root), and gitignored (`*.db`). The path can be overridden by the env var shown.
+One local Postgres database, `copilotkit_poc`, set by `DATABASE_URL` in the root `.env`. Each process creates its own schema and tables on startup: `orders` and `chat` (server), `agent` (agent).
 
 | Data | Location | Written by | Notes |
 |---|---|---|---|
-| Orders, items, refunds | `server/orders.db`: tables `orders`, `order_items`, `refunds` (`DB_FILE`) | Orders API in [server/](server/src/orders.ts); seeded by [seed.ts](server/src/seed.ts) | The source of truth for business data. The agent only reaches it through the API. |
-| Chat history as the UI renders it | `server/chat.db`: tables `agent_runs`, `run_state`, `thread_owners` (`CHAT_DB_FILE`) | CopilotKit Runtime's `SqliteAgentRunner` | Stored AG-UI event history, replayed on reload. `thread_owners` ties a thread to alice or bob. |
-| Agent conversation state: messages, `refundCase`, pending approval | `agent/agent.db`: tables `checkpoints`, `writes` (`AGENT_DB_FILE`) | LangGraph `SqliteSaver` | This is the shared state. There is no separate store for it. |
-| Thread registry | `agent/agent.db`: table `threads` | [threads.ts](agent/src/threads.ts) | Which thread ids exist. |
-| Long-term memory | `agent/agent.db`: table `memories` (`user`, `fact`) | `save_memory` tool in [memory.ts](agent/src/memory.ts) | Per user, shared across threads. |
-| Current user and current thread id | Browser `localStorage`: `demo-user`, `thread-<user>` | [user.ts](web/src/lib/user.ts) | "New conversation" writes a new thread id; old threads stay in the DBs. |
+| Orders, items, refunds | schema `orders`: tables `orders`, `order_items`, `refunds` | Orders API in [server/](server/src/orders.ts); seeded by [seed.ts](server/src/seed.ts) | The source of truth for business data. The agent only reaches it through the API. |
+| Chat history as the UI renders it | schema `chat`: tables `threads`, `runs` | [postgres-runner.ts](server/src/postgres-runner.ts), a custom `AgentRunner` | Stored AG-UI event history, replayed on reload. `threads.owner_id` ties a thread to alice or bob, and `current_run_id` is the run lock. |
+| Agent conversation state: messages, `refundCase`, pending approval | schema `agent`: tables `checkpoints`, `checkpoint_writes`, `checkpoint_blobs` | LangGraph `PostgresSaver` | This is the shared state. There is no separate store for it. |
+| Thread registry | schema `agent`: table `threads` | [threads.ts](agent/src/threads.ts) | Which thread ids exist. |
+| Long-term memory | schema `agent`: table `memories` (`user_id`, `fact`) | `save_memory` tool in [memory.ts](agent/src/memory.ts) | Per user, shared across threads. |
+| Current user and current thread id | Browser `localStorage`: `demo-user`, `thread-<user>` | [user.ts](web/src/lib/user.ts) | "New conversation" writes a new thread id; old threads stay in the database. |
 | Selected order, table filters | React state in the browser only | [Orders.tsx](web/src/pages/Orders.tsx) | Gone on reload. The agent sees them as context, not as stored data. |
 | `OPENAI_API_KEY` | Root `.env` | You | Gitignored. |
 
-Peek at any of it with `sqlite3`, for example `sqlite3 server/orders.db "select * from refunds;"`.
+Peek at any of it with `psql`, for example `psql copilotkit_poc -c "select * from orders.refunds;"`.
 
 ### Demo orders
 
@@ -52,10 +53,10 @@ Peek at any of it with `sqlite3`, for example `sqlite3 server/orders.db "select 
 
 ```bash
 npm run seed                                   # orders, items, refunds back to the original 12 orders (app can keep running)
-sqlite3 agent/agent.db "delete from memories;" # forget saved preferences (needed for the feature 12 test)
+psql copilotkit_poc -c "delete from agent.memories;" # forget saved preferences (needed for the feature 12 test)
 ```
 
-Then click **New conversation** in the app, because an old thread still holds its previous refund case. For a full wipe, stop the app and delete `server/chat.db*` and `agent/agent.db*`.
+Then click **New conversation** in the app, because an old thread still holds its previous refund case. For a full wipe, stop the app and run `psql copilotkit_poc -c "drop schema chat, agent cascade;"` (the tables are recreated on the next start).
 
 ## 2. Feature map
 
@@ -73,7 +74,7 @@ Tutorial names are v1 (`useCopilotReadable`, `useCopilotAction`). This app uses 
 | 8 | Live mid-node state | `copilotkitEmitState` | [refund.ts](agent/src/refund.ts) |
 | 9 | Human-in-the-loop (graph pauses) | `interrupt()` + `useInterrupt` | [ApprovalCard.tsx](web/src/components/ApprovalCard.tsx) |
 | 10 | Human-in-the-loop (LLM asks) | `useHumanInTheLoop` | [RefundCasePanel.tsx](web/src/components/RefundCasePanel.tsx#L19-L44) |
-| 11 | Persistent threads (Intelligence substitute) | `SqliteSaver` + `SqliteAgentRunner` | [server.ts](agent/src/server.ts), [copilotkit.ts](server/src/copilotkit.ts) |
+| 11 | Persistent threads (Intelligence substitute) | `PostgresSaver` + custom Postgres runner | [server.ts](agent/src/server.ts), [copilotkit.ts](server/src/copilotkit.ts) |
 | 12 | User memories (Intelligence substitute) | `memories` table, `recall` node | [memory.ts](agent/src/memory.ts) |
 | 13 | Headless UI | `useAgent`, `useRenderToolCall` | [HeadlessChat.tsx](web/src/components/HeadlessChat.tsx) |
 | – | Section 7: existing LangGraph agent | `CopilotKitStateAnnotation` | [state.ts](agent/src/state.ts) |
@@ -111,7 +112,7 @@ Not implemented: Channels (Slack/Teams), real Intelligence (Rich Threads, semant
 ### 4. Backend tools
 - **Code:** `get_order`, `list_orders` in [tools.ts](agent/src/tools.ts#L31-L50). They call the Orders API over HTTP and run in a `ToolNode` loop ([graph.ts](agent/src/graph.ts#L66-L81)).
 - **Test:** ask "What is the status of order 1007?" (or "list shipped orders").
-- **Expect:** the answer matches the DB, with the tool call visible in the Network stream. The agent never reads SQLite directly.
+- **Expect:** the answer matches the DB, with the tool call visible in the Network stream. The agent never reads the database directly.
 
 ### 5. Backend tool rendering (generative UI)
 - **Code:** `useRenderTool` for `get_order` and `list_orders` in [ChatToolRenderers.tsx](web/src/components/ChatToolRenderers.tsx), rendering [OrderCard.tsx](web/src/components/OrderCard.tsx) inside the chat.
@@ -148,7 +149,7 @@ Not implemented: Channels (Slack/Teams), real Intelligence (Rich Threads, semant
 - **Test, approve:** after a draft for 1003, say "Submit the refund".
   **Expect:** an **Approve refund?** card in the chat (amount, order, method, reason) and the run is paused. Click **Approve**: the panel turns *refunded*, order #1003 flips to **refunded** in the table and detail card without a page reload, and the chat says the refund was issued. Verify in the DB:
   ```bash
-  sqlite3 server/orders.db "select order_id, amount_cents, method, created_by from refunds order by id desc limit 3;"
+  psql copilotkit_poc -c "select order_id, amount_cents, method, created_by from orders.refunds order by id desc limit 3;"
   ```
 - **Test, reject:** draft order 1011, "submit", click **Reject**.
   **Expect:** panel status *cancelled* ("Rejected by user"), order stays *delivered*, no new `refunds` row.
@@ -162,11 +163,11 @@ Not implemented: Channels (Slack/Teams), real Intelligence (Rich Threads, semant
 
 ### 11. Persistence: threads survive reloads (substitute for Intelligence Rich Threads)
 - **Code:**
-  - Agent: `SqliteSaver` checkpointer in [agent/server.ts](agent/src/server.ts#L17-L21) (graph state, refund case, pending interrupts) and the thread table in [threads.ts](agent/src/threads.ts).
-  - Runtime: `SqliteAgentRunner` ([copilotkit.ts](server/src/copilotkit.ts#L15-L17)) replays what the UI rendered.
+  - Agent: `PostgresSaver` checkpointer in [agent/server.ts](agent/src/server.ts#L17-L21) (graph state, refund case, pending interrupts) and the thread table in [threads.ts](agent/src/threads.ts).
+  - Runtime: `PostgresAgentRunner` ([copilotkit.ts](server/src/copilotkit.ts), [postgres-runner.ts](server/src/postgres-runner.ts)) replays what the UI rendered.
   - Browser: one stable `threadId` per user in `localStorage` ([user.ts](web/src/lib/user.ts#L11-L27)), passed to `CopilotSidebar` ([App.tsx](web/src/App.tsx#L17)).
 - **Test:** draft a refund for 1003, say "submit", and **reload while the Approval card is showing**.
-  **Expect:** chat history, Refund case panel and the pending Approval card all come back, and Approve still works. Restarting `npm run dev` should do the same, since state is in SQLite.
+  **Expect:** chat history, Refund case panel and the pending Approval card all come back, and Approve still works. Restarting `npm run dev` should do the same, since state is in Postgres.
 - **Also:** click **New conversation** (empty chat, new thread id). Switch **Support agent** to bob: bob has his own thread.
 
 ### 12. User memories (substitute for Intelligence Memories)
@@ -174,7 +175,7 @@ Not implemented: Channels (Slack/Teams), real Intelligence (Rich Threads, semant
 - **Test (as alice):** say "Always use store credit for refunds, remember that." Click **New conversation**. Send "Refund order 1010, wrong color".
   **Expect:** a **Remembered about you** panel (appears after the first message of a thread), and the new draft defaults to **Store credit** without you asking. The fact is in the DB:
   ```bash
-  sqlite3 agent/agent.db "select * from memories;"
+  psql copilotkit_poc -c "select * from agent.memories;"
   ```
 - **Test (isolation):** switch to **bob** and draft a refund. **Expect:** no memory panel and the default method is original payment.
 - **Difference from Intelligence:** all facts are loaded each turn (no semantic recall). That is fine for a handful of facts.
@@ -203,7 +204,7 @@ Not implemented: Channels (Slack/Teams), real Intelligence (Rich Threads, semant
 3. Edit the amount to `50.00`, click outside the field. *(7, UI → agent)*
 4. "Submit the refund." The Approval card shows $50.00. *(9)*
 5. Reload the page. Card and panel are restored. *(11)*
-6. Approve. The table shows 1003 as refunded, and the chat confirms. Check `refunds` in `orders.db`. *(9, 2)*
+6. Approve. The table shows 1003 as refunded, and the chat confirms. Check `orders.refunds`. *(9, 2)*
 7. Ask "show me all damaged orders". The table filters. *(6)*
 8. Say "remember I want refund confirmations by email", click **New conversation**, and start another refund. The memory is applied. *(12)*
 

@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
-import type { Db } from "./db.js";
+import type pg from "pg";
 import { ApiError, getOrder, issueRefund, listOrders } from "./orders.js";
 
 const statusSchema = z.enum(["processing", "shipped", "delivered", "refunded"]);
@@ -16,25 +16,25 @@ const orderId = (raw: string) => {
   return id;
 };
 
-export function ordersRouter(db: Db) {
+export function ordersRouter(db: pg.Pool) {
   const router = express.Router();
   router.use(express.json()); // scoped here: the CopilotKit handler must read its own body
 
-  router.get("/", (req, res) => {
+  router.get("/", async (req, res) => {
     const filter = z.object({ status: statusSchema.optional(), q: z.string().optional() }).parse(req.query);
-    res.json(listOrders(db, filter));
+    res.json(await listOrders(db, filter));
   });
 
-  router.get("/:id", (req, res) => {
-    const order = getOrder(db, orderId(req.params.id));
+  router.get("/:id", async (req, res) => {
+    const order = await getOrder(db, orderId(req.params.id));
     if (!order) throw new ApiError(404, "not_found", `Order ${req.params.id} not found.`);
     res.json(order);
   });
 
-  router.post("/:id/refund", (req, res) => {
+  router.post("/:id/refund", async (req, res) => {
     const input = refundSchema.parse(req.body);
     const created_by = req.header("x-demo-user")!; // set by requireDemoUser
-    res.status(201).json(issueRefund(db, orderId(req.params.id), { ...input, created_by }));
+    res.status(201).json(await issueRefund(db, orderId(req.params.id), { ...input, created_by }));
   });
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {

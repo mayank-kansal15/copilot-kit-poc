@@ -1,12 +1,12 @@
 import express from "express";
 import { requireDemoUser } from "./auth.js";
 import { copilotkit } from "./copilotkit.js";
-import { openDb } from "./db.js";
+import { databaseUrl, openDb } from "./db.js";
 import { ordersRouter } from "./routes.js";
 import { seedIfEmpty } from "./seed.js";
 
-const db = openDb(process.env.DB_FILE ?? "orders.db");
-seedIfEmpty(db);
+const db = await openDb(databaseUrl());
+await seedIfEmpty(db);
 
 const app = express();
 
