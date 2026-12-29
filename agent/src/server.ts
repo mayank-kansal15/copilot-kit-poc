@@ -1,23 +1,26 @@
 import { serve } from "@hono/node-server";
 import { createEmbedServer } from "@langchain/langgraph-api/experimental/embed";
-import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { Hono } from "hono";
-import { db } from "./db.js";
+import { pool } from "./db.js";
 import { graph } from "./graph.js";
 import { AgentState } from "./state.js";
-import { sqliteThreads } from "./threads.js";
+import { postgresThreads } from "./threads.js";
 
-// Self-hosted LangGraph API: the graph runs in this process with a SQLite checkpointer, so threads
+// Self-hosted LangGraph API: the graph runs in this process with a Postgres checkpointer, so threads
 // (messages + shared refund case + pending interrupts) survive restarts. The CopilotKit runtime
 // talks to this exactly as it would to `langgraphjs dev` or LangGraph Platform.
 const GRAPH_ID = "refund_agent";
 const USER_HEADER = "x-demo-user";
 
-const threads = sqliteThreads(db);
+const checkpointer = new PostgresSaver(pool, undefined, { schema: "agent" });
+await checkpointer.setup(); // creates the checkpoint tables when missing
+
+const threads = postgresThreads(pool);
 const embed = createEmbedServer({
   graph: { [GRAPH_ID]: graph },
   threads,
-  checkpointer: new SqliteSaver(db),
+  checkpointer,
 });
 
 // The embed server has no /assistants routes, which the AG-UI LangGraph agent calls on every run.
