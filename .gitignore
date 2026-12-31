@@ -161,3 +161,5 @@ vite.config.ts.timestamp-*
 .langgraph_api/
 *.db
 *.db-*
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
